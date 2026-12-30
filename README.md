@@ -1,35 +1,47 @@
 # Wildflower Canines — Website
 
-Marketing site for Wildflower Canines, a Las Vegas dog training and boarding company. Plain HTML/CSS frontend served by a small Node/Express backend that handles eval request emails.
+Marketing site for Wildflower Canines, a Las Vegas dog training and boarding company. Plain HTML/CSS frontend served by a small Node/Express backend that handles contact and booking emails.
 
 ## Structure
 
 ```
-server.js            Backend: static files + POST /api/eval email endpoint
+server.js            Backend: static files + contact and booking email endpoints
 package.json         Node runtime dependencies and start script
 public/
 ├── index.html       Home: hero, services preview, about Bri, testimonials, contact CTA
 ├── about.html       Story, Luke 12:27 philosophy, mission/vision, values, photo gallery
 ├── services.html    Private Lessons, Day Training, Board and Train, Boarding, how to start
-├── book-eval.html     Themed Book an Eval page and form (name, email, phone, dog info, service, message)
+├── book-eval.html     Schedule with me page and booking request form
 ├── contact.html     Legacy contact page with the original contact form
 ├── 404.html
 └── assets/
     ├── css/style.css   All styles; brand colors live in :root
-    ├── js/main.js      Nav, scroll reveals, socials, contact form
+    ├── js/main.js      Nav, scroll reveals, socials, contact and booking forms
     ├── brand/          Logo, wordmark, favicons, botanical line art (SVG)
     └── img/            Web-optimized photos
 ```
 
 ## Settings to update
 
-Form submissions post to `/api/eval`, which sends email from the backend with Nodemailer.
+The contact page posts to `/api/eval` and the booking page posts to `/api/booking`. Both send email from the backend with Nodemailer.
 
-- `NOTIFY_EMAIL` — where eval/contact form submissions are emailed. Defaults to `wildflowercanines@gmail.com`.
+- `NOTIFY_EMAIL` — where contact and booking requests are emailed. Defaults to `wildflowercanines@gmail.com`.
 - `GMAIL_USER` + `GMAIL_APP_PASSWORD` — preferred Gmail sender credentials.
 - Optional SMTP fallback: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`.
 - `MAIL_FROM_NAME` / `MAIL_FROM` — optional sender name/address overrides.
+- `BOOKING_APPROVAL_SECRET` — signs the Approve/Decline links in booking emails. Use a long random value (`openssl rand -hex 32`). Without it, booking emails still send but have no links. Changing it breaks links already sent.
+- `PUBLIC_URL` — optional site address for those links. Defaults to Render's `RENDER_EXTERNAL_URL`, then `http://localhost:PORT`.
 - `social.instagram` / `facebook` / `tiktok` — full profile URLs. Icons appear in the footer only for the ones that are filled in.
+
+## Booking requests
+
+There is no database; requests live only in email.
+
+1. The client picks an evaluation call or lesson (preferred date and time) or a boarding stay (drop-off and pick-up dates).
+2. Bri gets the details with Approve and Decline links, and the client gets a "we received your request" email.
+3. Opening a link emails the client the answer. Links expire after 14 days. The page submits itself with JavaScript so that email scanners fetching the link do not trigger it.
+
+The server remembers answered requests in memory to avoid sending twice. A restart clears that memory.
 
 ## Brand
 
@@ -53,5 +65,6 @@ Render should run this as a Node Web Service, not a Static Site:
 
 - Build command: `npm install`
 - Start command: `npm start`
-- Required env vars: `NOTIFY_EMAIL`, plus either `GMAIL_USER` + `GMAIL_APP_PASSWORD` or the `SMTP_*` set.
+- Required env vars: `NOTIFY_EMAIL`, plus either `GMAIL_USER` + `GMAIL_APP_PASSWORD` or the `SMTP_*` set. Add `BOOKING_APPROVAL_SECRET` for Approve/Decline links.
+- Render's free web services block SMTP ports 25, 465 and 587, so email needs a paid instance or an SMTP provider on another port.
 - Auto-deploy from `main` can remain enabled.
