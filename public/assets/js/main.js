@@ -159,7 +159,7 @@ function initBookingForm() {
   if (match) match.selected = true;
 
   const showFields = () => {
-    const active = service.value === "Boarding stay" ? "boarding" : service.value ? "visit" : "";
+    const active = service.value === "Boarding" ? "boarding" : service.value ? "visit" : "";
     groups.forEach((group) => {
       const on = group.dataset.bookingFields === active;
       const input = group.querySelector("input");

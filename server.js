@@ -142,7 +142,7 @@ app.post("/api/eval", async (req, res) => {
   }
 });
 
-const BOOKING_SERVICES = new Set(["Evaluation call", "Lesson", "Boarding stay"]);
+const BOOKING_SERVICES = new Set(["Evaluation call", "Lesson", "Boarding", "Boarding stay"]);
 const BOOKING_EMAIL_RE = /^[^\s@,;:<>()"\\]+@[^\s@,;:<>()"\\]+\.[^\s@,;:<>()"\\]+$/;
 const BOOKING_LINK_DAYS = 14;
 const BOOKING_ACTIONS = { approve: "approved", decline: "declined" };
@@ -191,7 +191,9 @@ function parseBooking(body) {
   if (!BOOKING_EMAIL_RE.test(booking.email)) return { error: "Please enter a valid email address." };
   if (!BOOKING_SERVICES.has(booking.service)) return { error: "Please choose a valid service." };
 
-  if (booking.service === "Boarding stay") {
+  // "Boarding stay" is the name older booking links carry; new requests say "Boarding".
+  if (booking.service === "Boarding stay") booking.service = "Boarding";
+  if (booking.service === "Boarding") {
     booking.dropoff = clean(body.dropoff_date, 10);
     booking.pickup = clean(body.pickup_date, 10);
     if (!isRealDate(booking.dropoff) || !isRealDate(booking.pickup)) {
@@ -212,7 +214,7 @@ function parseBooking(body) {
 }
 
 function bookingRows(booking) {
-  const when = booking.service === "Boarding stay"
+  const when = booking.service === "Boarding" || booking.service === "Boarding stay"
     ? [["Drop-off", formatDate(booking.dropoff)], ["Pick-up", formatDate(booking.pickup)]]
     : [["Date", formatDate(booking.date)], ["Time", formatTime(booking.time)]];
   return [
