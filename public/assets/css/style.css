@@ -362,6 +362,7 @@ p { margin: 0 0 1em; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; }
 .field { display: flex; flex-direction: column; gap: 7px; }
 .field--full { grid-column: 1 / -1; }
+.field[hidden] { display: none; }
 .field label { font-family: var(--font-head); font-weight: 700; font-size: 0.95rem; }
 .field label .opt { font-family: var(--font-body); font-weight: 400; font-size: 0.82rem; color: var(--plum-soft); }
 .field input, .field select, .field textarea {
@@ -370,6 +371,7 @@ p { margin: 0 0 1em; }
   border-radius: var(--radius-sm); padding: 13px 16px; width: 100%;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
+.field input[type="date"], .field input[type="time"] { min-width: 0; min-height: 54px; }
 .field textarea { min-height: 130px; resize: vertical; }
 .field select {
   appearance: none; -webkit-appearance: none; cursor: pointer;
@@ -424,7 +426,6 @@ p { margin: 0 0 1em; }
   margin-bottom: 4px;
 }
 .mini-card p { margin: 0; color: var(--plum-soft); font-size: 0.94rem; line-height: 1.6; }
-.form-intro { color: var(--plum-soft); margin-top: -6px; margin-bottom: 24px; }
 
 /* Footer */
 .site-footer { background: var(--ash); color: var(--plum); padding: 72px 0 34px; position: relative; overflow: hidden; }

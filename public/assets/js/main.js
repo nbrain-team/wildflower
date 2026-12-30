@@ -1,6 +1,6 @@
 /* Wildflower Canines — site behavior */
 
-// Site settings. Form submissions are handled by the backend /api/eval route.
+// Site settings. Forms post to the backend /api/eval and /api/booking routes.
 const SITE = {
   social: {
     instagram: "",
@@ -84,10 +84,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   initContactForm();
+  initBookingForm();
 });
 
 function initContactForm() {
-  const form = document.getElementById("contact-form");
+  const form = document.querySelector("form#contact-form");
   if (!form) return;
 
   // Preselect the service when arriving from a service link (?service=board-and-train)
@@ -137,6 +138,89 @@ function initContactForm() {
       card.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (err) {
       status.textContent = "Something went wrong sending your message. Please try again in a moment.";
+      status.classList.add("is-error");
+      button.disabled = false;
+      button.textContent = label;
+    }
+  });
+}
+
+function initBookingForm() {
+  const form = document.getElementById("booking-form");
+  if (!form) return;
+
+  const { service, preferred_date: preferred, dropoff_date: dropoff, pickup_date: pickup } = form.elements;
+  const groups = form.querySelectorAll("[data-booking-fields]");
+  const status = form.querySelector(".form-status");
+  const button = form.querySelector('button[type="submit"]');
+
+  const wanted = new URLSearchParams(window.location.search).get("service");
+  const match = wanted && [...service.options].find((o) => (o.dataset.keys || "").split(" ").includes(wanted));
+  if (match) match.selected = true;
+
+  const showFields = () => {
+    const active = service.value === "Boarding stay" ? "boarding" : service.value ? "visit" : "";
+    groups.forEach((group) => {
+      const on = group.dataset.bookingFields === active;
+      const input = group.querySelector("input");
+      group.hidden = !on;
+      input.disabled = !on;
+      input.required = on;
+    });
+  };
+  service.addEventListener("change", showFields);
+  // Browsers can restore a previous choice after this script has run.
+  window.addEventListener("pageshow", showFields);
+  showFields();
+
+  const addDays = (day, n) => {
+    const d = new Date(`${day}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+  preferred.min = today;
+  dropoff.min = today;
+  const limitPickup = () => {
+    const from = dropoff.value && dropoff.value > today ? dropoff.value : today;
+    pickup.min = addDays(from, 1);
+  };
+  dropoff.addEventListener("change", limitPickup);
+  limitPickup();
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    status.textContent = "";
+    status.classList.remove("is-error");
+
+    const data = Object.fromEntries(new FormData(form).entries());
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "Sending...";
+
+    try {
+      const res = await fetch(form.action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        const err = new Error("Booking request failed");
+        err.userMessage = json.error;
+        throw err;
+      }
+
+      const card = form.closest(".form-card");
+      card.innerHTML = `
+        <div class="form-success" role="status">
+          <img src="/assets/brand/logo-wreath-sm.png" alt="">
+          <h2>Thank you, ${escapeHtml(data.name.trim().split(" ")[0])}!</h2>
+          <p>Your request is on its way. Bri will review it personally and email you once it's approved.</p>
+        </div>`;
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (err) {
+      status.textContent = err.userMessage || "Something went wrong sending your request. Please try again in a moment.";
       status.classList.add("is-error");
       button.disabled = false;
       button.textContent = label;

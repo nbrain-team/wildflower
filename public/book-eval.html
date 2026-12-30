@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Book an Eval | Wildflower Canines Dog Training, Las Vegas</title>
-  <meta name="description" content="Book an evaluation with Wildflower Canines in Las Vegas for private lessons, day training, board and train, or boarding for existing clients.">
+  <title>Schedule with me | Wildflower Canines</title>
+  <meta name="description" content="Schedule a free evaluation call, a lesson, or a boarding stay with Wildflower Canines in Las Vegas.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Book an Eval with Wildflower Canines">
   <meta property="og:description" content="Tell us about your dog and what you are hoping for. Bri will reach out personally.">
@@ -35,7 +35,7 @@
           <li><a href="/about.html">About</a></li>
           <li><a href="/services.html">Services</a></li>
         </ul>
-        <a class="btn btn--sm" href="#contact-form">Book an Eval</a>
+        <a class="btn btn--sm" href="#contact-form">Schedule with me</a>
       </nav>
     </div>
   </header>
@@ -52,13 +52,13 @@
           <div class="eval-cards" aria-label="What to expect">
             <div class="mini-card card--thistle">
               <span>01</span>
-              <strong>Share the basics</strong>
-              <p>Tell me about your dog, your goals, and the patterns you are seeing at home.</p>
+              <strong>Pick what you need</strong>
+              <p>Choose a free evaluation call, a lesson, or a boarding stay, then a time that works for you.</p>
             </div>
             <div class="mini-card card--blush">
               <span>02</span>
               <strong>I will reach out</strong>
-              <p>Bri replies personally so we can talk through fit, timing, and the best next step.</p>
+              <p>Bri reviews every request personally and emails you once it's approved.</p>
             </div>
             <div class="mini-card card--blue">
               <span>03</span>
@@ -68,45 +68,58 @@
           </div>
         </div>
 
-        <div class="form-card eval-form reveal reveal-delay-1">
-          <h2>Book your eval</h2>
-          <p class="form-intro">No pressure and no spam. Just enough detail for a real conversation.</p>
-          <form id="contact-form" action="/api/eval" method="POST" data-backend-submit="true">
+        <div id="contact-form" class="form-card eval-form reveal reveal-delay-1">
+          <h2>Request a time</h2>
+          <form id="booking-form" action="/api/booking" method="POST">
             <div class="form-grid">
+              <div class="field field--full">
+                <label for="service">What do you need?</label>
+                <select id="service" name="service" required>
+                  <option value="" disabled selected>Choose one</option>
+                  <option value="Evaluation call" data-keys="private-lessons day-training board-and-train">Evaluation call (free)</option>
+                  <option value="Lesson">Lesson</option>
+                  <option value="Boarding stay" data-keys="boarding">Boarding (existing clients)</option>
+                </select>
+              </div>
+              <div class="field" data-booking-fields="visit">
+                <label for="preferred_date">Preferred date</label>
+                <input id="preferred_date" name="preferred_date" type="date">
+              </div>
+              <div class="field" data-booking-fields="visit">
+                <label for="preferred_time">Preferred time <span class="opt">(Pacific)</span></label>
+                <input id="preferred_time" name="preferred_time" type="time">
+              </div>
+              <div class="field" data-booking-fields="boarding">
+                <label for="dropoff_date">Drop-off date</label>
+                <input id="dropoff_date" name="dropoff_date" type="date">
+              </div>
+              <div class="field" data-booking-fields="boarding">
+                <label for="pickup_date">Pick-up date</label>
+                <input id="pickup_date" name="pickup_date" type="date">
+              </div>
               <div class="field">
                 <label for="name">Your name</label>
-                <input id="name" name="name" type="text" autocomplete="name" required>
+                <input id="name" name="name" type="text" autocomplete="name" maxlength="100" required>
               </div>
               <div class="field">
                 <label for="email">Email</label>
-                <input id="email" name="email" type="email" autocomplete="email" required>
+                <input id="email" name="email" type="email" autocomplete="email" maxlength="160" required>
               </div>
               <div class="field">
                 <label for="phone">Phone <span class="opt">(optional)</span></label>
-                <input id="phone" name="phone" type="tel" autocomplete="tel">
+                <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="60">
               </div>
               <div class="field">
                 <label for="dog_name">Dog's name</label>
-                <input id="dog_name" name="dog_name" type="text" required>
-              </div>
-              <div class="field">
-                <label for="dog_details">Breed &amp; age <span class="opt">(optional)</span></label>
-                <input id="dog_details" name="dog_details" type="text" placeholder="e.g. Heeler mix, 8 months">
-              </div>
-              <div class="field">
-                <label for="service">Interested in</label>
-                <select id="service" name="service" required>
-                  <option value="" disabled selected>Choose one</option>
-                  <option data-key="private-lessons">Private Lessons</option>
-                  <option data-key="day-training">Day Training</option>
-                  <option data-key="board-and-train">Board and Train</option>
-                  <option data-key="boarding">Boarding (existing clients)</option>
-                  <option data-key="not-sure">Not sure yet</option>
-                </select>
+                <input id="dog_name" name="dog_name" type="text" maxlength="100" required>
               </div>
               <div class="field field--full">
-                <label for="message">What would you like help with?</label>
-                <textarea id="message" name="message" required placeholder="A sentence or two is perfect: what is going well, what feels hard, and what you are hoping for."></textarea>
+                <label for="dog_details">Breed &amp; age <span class="opt">(optional)</span></label>
+                <input id="dog_details" name="dog_details" type="text" maxlength="160" placeholder="e.g. Heeler mix, 8 months">
+              </div>
+              <div class="field field--full">
+                <label for="message">Anything I should know? <span class="opt">(optional)</span></label>
+                <textarea id="message" name="message" maxlength="3000" placeholder="What is going well, what feels hard, or other times that would work."></textarea>
               </div>
             </div>
             <div class="hp" aria-hidden="true">
@@ -114,8 +127,8 @@
               <input id="_honey" name="_honey" type="text" tabindex="-1" autocomplete="off">
             </div>
             <div class="form-actions">
-              <button class="btn btn--lg" type="submit">Book an eval</button>
-              <small>Bri reads every eval request personally.</small>
+              <button class="btn btn--lg" type="submit">Send request</button>
+              <small>This is a request, not a confirmed booking.</small>
             </div>
             <p class="form-status" role="alert" aria-live="polite"></p>
           </form>
@@ -141,7 +154,7 @@
           </div>
           <div class="value card--blue reveal reveal-delay-2">
             <h3>Your preferred rhythm</h3>
-            <p>Private lessons, day training, and board and train all support different family schedules.</p>
+            <p>Private lessons and board and train support different family schedules.</p>
           </div>
         </div>
       </div>
@@ -160,7 +173,7 @@
           <ul>
             <li><a href="/about.html">About</a></li>
             <li><a href="/services.html">Services</a></li>
-            <li><a href="/book-eval.html">Book an Eval</a></li>
+            <li><a href="/book-eval.html">Schedule with me</a></li>
           </ul>
         </div>
         <div class="footer-col">
