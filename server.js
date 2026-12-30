@@ -208,6 +208,7 @@ function parseBooking(body) {
       return { error: "Please choose a preferred date and time." };
     }
     if (booking.date < todayPacific()) return { error: "Please choose a date that has not passed." };
+    if (booking.service === "Lesson") booking.dogDetails = "";
   }
 
   return { booking };
@@ -355,7 +356,7 @@ app.post("/api/booking", async (req, res) => {
       ["Name", booking.name],
       ["Email", booking.email],
       ["Phone", booking.phone || "-"],
-      ["Message", booking.message || "-"]
+      ["What do you want to work on", booking.message || "-"]
     ];
 
     let text = "Approve and Decline links are turned off. Reply to this email to answer the client.";

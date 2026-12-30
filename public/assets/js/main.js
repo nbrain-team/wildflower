@@ -151,6 +151,7 @@ function initBookingForm() {
 
   const { service, preferred_date: preferred, dropoff_date: dropoff, pickup_date: pickup } = form.elements;
   const groups = form.querySelectorAll("[data-booking-fields]");
+  const hideable = form.querySelectorAll("[data-hide-for]");
   const status = form.querySelector(".form-status");
   const button = form.querySelector('button[type="submit"]');
 
@@ -166,6 +167,11 @@ function initBookingForm() {
       group.hidden = !on;
       input.disabled = !on;
       input.required = on;
+    });
+    hideable.forEach((group) => {
+      const off = group.dataset.hideFor === service.value;
+      group.hidden = off;
+      group.querySelector("input").disabled = off;
     });
   };
   service.addEventListener("change", showFields);
