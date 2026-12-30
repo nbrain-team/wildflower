@@ -11,7 +11,7 @@ public/
 ├── index.html       Home: hero, services preview, about Bri, testimonials, contact CTA
 ├── about.html       Story, Luke 12:27 philosophy, mission/vision, values, photo gallery
 ├── services.html    Private Lessons, Day Training, Board and Train, Boarding, how to start
-├── book-eval.html     Themed Book an Eval page and form (name, email, phone, dog info, service, message)
+├── book-eval.html     Schedule with me page with the embedded Jotform booking form
 ├── contact.html     Legacy contact page with the original contact form
 ├── 404.html
 └── assets/
@@ -23,9 +23,9 @@ public/
 
 ## Settings to update
 
-Form submissions post to `/api/eval`, which sends email from the backend with Nodemailer.
+Booking requests on `book-eval.html` go through Jotform. The contact page form posts to `/api/eval`, which sends email from the backend with Nodemailer.
 
-- `NOTIFY_EMAIL` — where eval/contact form submissions are emailed. Defaults to `wildflowercanines@gmail.com`.
+- `NOTIFY_EMAIL` — where contact form submissions are emailed. Defaults to `wildflowercanines@gmail.com`.
 - `GMAIL_USER` + `GMAIL_APP_PASSWORD` — preferred Gmail sender credentials.
 - Optional SMTP fallback: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`.
 - `MAIL_FROM_NAME` / `MAIL_FROM` — optional sender name/address overrides.

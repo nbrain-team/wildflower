@@ -424,7 +424,8 @@ p { margin: 0 0 1em; }
   margin-bottom: 4px;
 }
 .mini-card p { margin: 0; color: var(--plum-soft); font-size: 0.94rem; line-height: 1.6; }
-.form-intro { color: var(--plum-soft); margin-top: -6px; margin-bottom: 24px; }
+.eval-form { padding-inline: 0; }
+.eval-form h2 { padding-inline: clamp(28px, 4vw, 48px); }
 
 /* Footer */
 .site-footer { background: var(--ash); color: var(--plum); padding: 72px 0 34px; position: relative; overflow: hidden; }
@@ -523,6 +524,7 @@ p { margin: 0 0 1em; }
   .gallery img:nth-child(n+15) { display: none; }
   .section-head { margin-bottom: 40px; }
   .eval-cards { grid-template-columns: 1fr; }
+  .booking-form { padding-inline: 12px; }
   .deco--sprig { width: 64px; }
   .deco--blooms { width: 130px; }
   .hero-media .deco--sprig { right: -18px; }
