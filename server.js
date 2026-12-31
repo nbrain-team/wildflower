@@ -229,10 +229,60 @@ function rowsText(rows) {
   return rows.map(([label, value]) => `${label}: ${value}`).join("\n");
 }
 
+// Email apps ignore stylesheets, so these repeat the values from public/assets/css/style.css.
+const EMAIL = {
+  cream: "#FBF7EC",
+  card: "#FFFDF8",
+  sand: "#E9E1C4",
+  sage: "#8A9683",
+  plum: "#4A3A6B",
+  brown: "#7B4331",
+  head: "'Quicksand','Nunito','Trebuchet MS',Arial,sans-serif",
+  body: "'Poppins','Segoe UI',Helvetica,Arial,sans-serif"
+};
+
+function emailText(content) {
+  return `<p style="margin:0 0 18px;font-family:${EMAIL.body};font-size:16px;line-height:1.7;color:${EMAIL.plum};">${content}</p>`;
+}
+
+function emailButton(label, href, primary) {
+  const fill = primary ? EMAIL.sage : EMAIL.card;
+  const text = primary ? "#FFFFFF" : EMAIL.plum;
+  const border = primary ? EMAIL.sage : EMAIL.plum;
+  return `<td bgcolor="${fill}" style="border-radius:999px;background-color:${fill};border:2px solid ${border};"><a href="${href}" style="display:inline-block;padding:13px 26px;border-radius:999px;font-family:${EMAIL.head};font-size:17px;line-height:1.2;font-weight:700;color:${text};text-decoration:none;">${label}</a></td>`;
+}
+
+function emailHtml(content) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&family=Quicksand:wght@700&display=swap" rel="stylesheet">
+</head>
+<body style="margin:0;padding:0;background-color:${EMAIL.cream};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${EMAIL.cream}" style="background-color:${EMAIL.cream};">
+<tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td align="center" style="padding:0 0 22px;">
+<img src="${siteUrl()}/assets/brand/wordmark-sm.png" width="210" alt="Wildflower Canines" style="display:block;width:210px;max-width:100%;height:auto;border:0;font-family:${EMAIL.head};font-size:24px;font-weight:700;color:${EMAIL.plum};">
+</td></tr>
+<tr><td bgcolor="${EMAIL.card}" style="padding:30px 24px 14px;background-color:${EMAIL.card};border:1px solid ${EMAIL.sand};border-radius:24px;">
+${content}
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+
 function rowsHtml(rows) {
+  const cell = `padding:11px 0;border-bottom:1px solid ${EMAIL.sand};font-size:15px;line-height:1.6;text-align:left;vertical-align:top;`;
   return [
-    "<table cellpadding=\"6\" cellspacing=\"0\" border=\"0\">",
-    ...rows.map(([label, value]) => `<tr><th align="left" valign="top">${escHtml(label)}</th><td>${escHtml(value).replace(/\n/g, "<br>")}</td></tr>`),
+    `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 24px;border-top:1px solid ${EMAIL.sand};">`,
+    ...rows.map(([label, value]) => `<tr><th align="left" valign="top" width="34%" style="${cell}padding-right:14px;font-family:${EMAIL.head};font-weight:700;color:${EMAIL.brown};">${escHtml(label)}</th><td valign="top" style="${cell}font-family:${EMAIL.body};color:${EMAIL.plum};word-break:break-word;">${escHtml(value).replace(/\n/g, "<br>")}</td></tr>`),
     "</table>"
   ].join("");
 }
@@ -258,13 +308,13 @@ function sendClientMail(booking, subject, paragraphs) {
     replyTo: notifyEmail(),
     subject,
     text: [intro, rest[0], rowsText(rows), ...rest.slice(1), "Wildflower Canines"].join("\n\n"),
-    html: [
-      `<p>${escHtml(intro)}</p>`,
-      `<p>${escHtml(rest[0])}</p>`,
+    html: emailHtml([
+      emailText(escHtml(intro)),
+      emailText(escHtml(rest[0])),
       rowsHtml(rows),
-      ...rest.slice(1).map((line) => `<p>${escHtml(line)}</p>`),
-      "<p>Wildflower Canines</p>"
-    ].join("")
+      ...rest.slice(1).map((line) => emailText(escHtml(line))),
+      emailText("Wildflower Canines")
+    ].join(""))
   });
 }
 
@@ -316,16 +366,19 @@ function sendPage(res, status, title, content) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escHtml(title)} | Wildflower Canines</title>
+  <meta name="theme-color" content="#FBF7EC">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
   <main class="section notfound">
-    <div class="container">
-      <img src="/assets/brand/logo-wreath-sm.png" alt="Wildflower Canines logo">
-      <h1>${escHtml(title)}</h1>
-      ${content}
+    <div class="container narrow">
+      <div class="form-card">
+        <img src="/assets/brand/logo-wreath-sm.png" alt="Wildflower Canines logo">
+        <h1>${escHtml(title)}</h1>
+        ${content}
+      </div>
     </div>
   </main>
 </body>
@@ -363,16 +416,15 @@ app.post("/api/booking", async (req, res) => {
     ];
 
     let text = "Approve and Decline links are turned off. Reply to this email to answer the client.";
-    let html = `<p>${text}</p>`;
+    let html = emailText(text);
     if (approvalSecret()) {
       const id = crypto.randomUUID();
       const link = (action) => `${siteUrl()}/api/booking/${action}?token=${createBookingToken(action, id, booking)}`;
       const approve = link("approve");
       const decline = link("decline");
       const note = `Either link emails the client right away. Links work for ${BOOKING_LINK_DAYS} days.`;
-      const button = "display:inline-block;padding:12px 26px;border-radius:999px;color:#ffffff;text-decoration:none;font-weight:bold;";
       text = `Approve: ${approve}\n\nDecline: ${decline}\n\n${note}`;
-      html = `<p><a href="${approve}" style="${button}background:#76836F;">Approve</a> &nbsp; <a href="${decline}" style="${button}background:#7B4331;">Decline</a></p><p>${note}</p>`;
+      html = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;"><tr>${emailButton("Approve", approve, true)}<td width="12" style="width:12px;font-size:0;">&nbsp;</td>${emailButton("Decline", decline, false)}</tr></table>${emailText(note)}`;
     }
 
     await sendBookingMail({
@@ -380,7 +432,7 @@ app.post("/api/booking", async (req, res) => {
       replyTo: { name: booking.name, address: booking.email },
       subject: `New ${booking.service.toLowerCase()} request from ${booking.name} about ${booking.dogName}`,
       text: `${rowsText(rows)}\n\n${text}`,
-      html: rowsHtml(rows) + html
+      html: emailHtml(rowsHtml(rows) + html)
     });
 
     // Bri already has the request, so a failure here must not make the client send it again.
@@ -411,7 +463,7 @@ app.get("/api/booking/:action(approve|decline)", (req, res) => {
   return sendPage(res, 200, "One moment...", `<p class="lead center">Emailing ${escHtml(data.booking.name)} about ${escHtml(data.booking.dogName)}.</p>
       <form id="respond" method="POST" action="/api/booking/${action}">
         <input type="hidden" name="token" value="${escHtml(req.query.token)}">
-        <noscript><button class="btn" type="submit">${label}</button></noscript>
+        <noscript><button class="btn${action === "decline" ? " btn--outline" : ""}" type="submit">${label}</button></noscript>
       </form>
       <script>document.getElementById("respond").submit();</script>`);
 });
