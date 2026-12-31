@@ -152,6 +152,7 @@ function initBookingForm() {
   const { service, preferred_date: preferred, dropoff_date: dropoff, pickup_date: pickup } = form.elements;
   const groups = form.querySelectorAll("[data-booking-fields]");
   const hideable = form.querySelectorAll("[data-hide-for]");
+  const messageLabel = form.querySelector("[data-message-label]");
   const status = form.querySelector(".form-status");
   const button = form.querySelector('button[type="submit"]');
 
@@ -173,6 +174,11 @@ function initBookingForm() {
       group.hidden = off;
       group.querySelector("input").disabled = off;
     });
+    if (messageLabel) {
+      messageLabel.textContent = service.value === "Lesson"
+        ? "What do you want to work on?"
+        : "Anything else I should know?";
+    }
   };
   service.addEventListener("change", showFields);
   // Browsers can restore a previous choice after this script has run.
