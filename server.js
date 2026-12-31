@@ -483,8 +483,7 @@ app.post("/api/booking/:action(approve|decline)", async (req, res) => {
   try {
     if (action === "approve") {
       await sendClientMail(booking, "Your request is approved - Wildflower Canines", [
-        "Good news! Bri approved your request:",
-        "Please reply to this email to confirm that this still works for you."
+        "Good news! Bri approved your request:"
       ]);
     } else {
       await sendClientMail(booking, "About your request - Wildflower Canines", [
