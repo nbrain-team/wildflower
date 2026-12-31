@@ -145,6 +145,9 @@ app.post("/api/eval", async (req, res) => {
 const BOOKING_SERVICES = new Set(["Evaluation call", "Lesson", "Boarding", "Boarding stay"]);
 const BOOKING_EMAIL_RE = /^[^\s@,;:<>()"\\]+@[^\s@,;:<>()"\\]+\.[^\s@,;:<>()"\\]+$/;
 const BOOKING_LINK_DAYS = 14;
+const BOOKING_LINK_NOTES_MAX = 1000;
+const CALENDAR_TIME_ZONE = "America/Los_Angeles";
+const EVENT_MINUTES = { "Evaluation call": 30, Lesson: 60 };
 const BOOKING_ACTIONS = { approve: "approved", decline: "declined" };
 
 // Remembers answered requests so a second click does not email the client again.
@@ -225,6 +228,10 @@ function bookingRows(booking) {
   ];
 }
 
+function notesLabel(booking) {
+  return booking.service === "Lesson" ? "What do you want to work on" : "Anything else I should know";
+}
+
 function rowsText(rows) {
   return rows.map(([label, value]) => `${label}: ${value}`).join("\n");
 }
@@ -276,8 +283,34 @@ function sign(payload) {
   return crypto.createHmac("sha256", approvalSecret()).update(payload).digest();
 }
 
+function privateKey() {
+  return crypto.createHmac("sha256", approvalSecret()).update("booking-private-details").digest();
+}
+
+function encryptPrivate(details) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", privateKey(), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify(details), "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
+}
+
+function decryptPrivate(value) {
+  const data = Buffer.from(value, "base64url");
+  const decipher = crypto.createDecipheriv("aes-256-gcm", privateKey(), data.subarray(0, 12), { authTagLength: 16 });
+  decipher.setAuthTag(data.subarray(12, 28));
+  return JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString("utf8"));
+}
+
 function createBookingToken(action, id, booking) {
   const { message, phone, ...details } = booking;
+  // The calendar event needs the phone and notes. They are encrypted because link URLs
+  // end up in server logs, and the notes are capped to keep the URL a safe length.
+  if (action === "approve") {
+    const notes = message.length > BOOKING_LINK_NOTES_MAX
+      ? `${message.slice(0, BOOKING_LINK_NOTES_MAX)}... (full notes are in the booking email)`
+      : message;
+    details.private = encryptPrivate({ phone, message: notes });
+  }
   const exp = Date.now() + BOOKING_LINK_DAYS * 24 * 60 * 60 * 1000;
   const payload = Buffer.from(JSON.stringify({ action, id, exp, booking: details })).toString("base64url");
   return `${payload}.${sign(payload).toString("base64url")}`;
@@ -300,6 +333,111 @@ function readBookingToken(token, action) {
     return { status: 410, error: "This link has expired. Please email the client directly." };
   }
   return { data };
+}
+
+function serviceAccount() {
+  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON.trim();
+  let key;
+  try {
+    key = JSON.parse(raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8"));
+  } catch {
+    // JSON.parse errors quote their input, which would put part of the key in the logs.
+    throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON or base64-encoded JSON.");
+  }
+  if (!key || !key.client_email || !key.private_key) {
+    throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.");
+  }
+  return key;
+}
+
+async function googleAccessToken() {
+  const key = serviceAccount();
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({
+    iss: key.client_email,
+    scope: "https://www.googleapis.com/auth/calendar.events",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600
+  })}`;
+  const signature = crypto.createSign("RSA-SHA256").update(unsigned).sign(key.private_key, "base64url");
+
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${unsigned}.${signature}`
+    }),
+    signal: AbortSignal.timeout(10000)
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.access_token) {
+    throw new Error(`Google sign-in failed (${res.status}): ${json.error_description || json.error || "no access token"}`);
+  }
+  return json.access_token;
+}
+
+function addToDate(date, time, minutes) {
+  const moved = new Date(`${date}T${time}:00Z`);
+  moved.setUTCMinutes(moved.getUTCMinutes() + minutes);
+  return moved.toISOString().slice(0, 19);
+}
+
+function calendarEvent(id, booking) {
+  const { phone, message } = booking.private ? decryptPrivate(booking.private) : {};
+  const rows = [
+    ["Service", booking.service],
+    ["Dog", booking.dogName],
+    ["Client", booking.name],
+    ["Email", booking.email],
+    ["Phone", phone],
+    ["Breed & age", booking.dogDetails],
+    [notesLabel(booking), message]
+  ].filter(([, value]) => value);
+
+  // Google treats an all-day event's end date as exclusive.
+  const times = booking.dropoff
+    ? { start: { date: booking.dropoff }, end: { date: addToDate(booking.pickup, "00:00", 24 * 60).slice(0, 10) } }
+    : {
+        start: { dateTime: `${booking.date}T${booking.time}:00`, timeZone: CALENDAR_TIME_ZONE },
+        end: { dateTime: addToDate(booking.date, booking.time, EVENT_MINUTES[booking.service]), timeZone: CALENDAR_TIME_ZONE }
+      };
+
+  return {
+    // A fixed ID per booking lets Google reject a repeat approval instead of adding it twice.
+    id: id.replace(/-/g, ""),
+    summary: `${booking.service}: ${booking.dogName} (${booking.name})`,
+    description: rowsText(rows),
+    ...times
+  };
+}
+
+async function addToCalendar(id, booking) {
+  const calendarId = String(process.env.GOOGLE_CALENDAR_ID || "").trim();
+  if (!calendarId || !String(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "").trim()) {
+    return "Google Calendar isn't configured yet, so no event was added.";
+  }
+
+  try {
+    const event = calendarEvent(id, booking);
+    const token = await googleAccessToken();
+    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(event),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (res.status === 409) return "This booking was already added to Google Calendar.";
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(`Google Calendar returned ${res.status}: ${(json.error && json.error.message) || "unknown error"}`);
+    }
+    return "The event was added to Google Calendar.";
+  } catch (err) {
+    console.error("calendar event failed:", err);
+    return "The calendar event could not be added, so please add it to Google Calendar yourself.";
+  }
 }
 
 // Taken from config, never the request's Host header, so a forged request cannot
@@ -351,15 +489,12 @@ app.post("/api/booking", async (req, res) => {
     const { booking, error } = parseBooking(body);
     if (error) return sendError(req, res, 400, error);
 
-    const notesLabel = booking.service === "Lesson"
-      ? "What do you want to work on"
-      : "Anything else I should know";
     const rows = [
       ...bookingRows(booking),
       ["Name", booking.name],
       ["Email", booking.email],
       ["Phone", booking.phone || "-"],
-      [notesLabel, booking.message || "-"]
+      [notesLabel(booking), booking.message || "-"]
     ];
 
     let text = "Approve and Decline links are turned off. Reply to this email to answer the client.";
@@ -446,7 +581,9 @@ app.post("/api/booking/:action(approve|decline)", async (req, res) => {
     return sendNote(res, 500, "The email did not send.", `Please try the link again, or email ${booking.name} at ${booking.email}.`);
   }
 
-  return sendNote(res, 200, `Request ${BOOKING_ACTIONS[action]}.`, `We emailed ${booking.name} at ${booking.email} about ${booking.dogName}.`);
+  const emailed = `We emailed ${booking.name} at ${booking.email} about ${booking.dogName}.`;
+  const note = action === "approve" ? `${emailed} ${await addToCalendar(id, booking)}` : emailed;
+  return sendNote(res, 200, `Request ${BOOKING_ACTIONS[action]}.`, note);
 });
 
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));

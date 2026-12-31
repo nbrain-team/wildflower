@@ -31,6 +31,7 @@ The contact page posts to `/api/eval` and the booking page posts to `/api/bookin
 - `MAIL_FROM_NAME` / `MAIL_FROM` — optional sender name/address overrides.
 - `BOOKING_APPROVAL_SECRET` — signs the Approve/Decline links in booking emails. Use a long random value (`openssl rand -hex 32`). Without it, booking emails still send but have no links. Changing it breaks links already sent.
 - `PUBLIC_URL` — optional site address for those links. Defaults to Render's `RENDER_EXTERNAL_URL`, then `http://localhost:PORT`.
+- `GOOGLE_CALENDAR_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON` — optional. Add approved bookings to Google Calendar; see [Google Calendar](#google-calendar).
 - `social.instagram` / `facebook` / `tiktok` — full profile URLs. Icons appear in the footer only for the ones that are filled in.
 
 ## Booking requests
@@ -42,6 +43,16 @@ There is no database; requests live only in email.
 3. Opening a link emails the client the answer. Links expire after 14 days. The page submits itself with JavaScript so that email scanners fetching the link do not trigger it.
 
 The server remembers answered requests in memory to avoid sending twice. A restart clears that memory.
+
+### Google Calendar
+
+Approving a booking adds an event to Bri's calendar: 30 minutes for an evaluation call, 60 minutes for a lesson, and all day from drop-off through pick-up for boarding. Declining adds nothing. The approval email still sends if the calendar is not set up or Google returns an error, and the page Bri sees says what happened.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Calendar API**.
+2. Under **IAM & Admin > Service Accounts**, create a service account. It needs no project roles.
+3. Open it, go to **Keys**, and add a new **JSON** key. Treat the downloaded file like a password and never commit it.
+4. In Google Calendar, open the calendar's **Settings and sharing**, share it with the service account's email (`client_email` in the key file), and choose **Make changes to events**.
+5. In Render, set `GOOGLE_CALENDAR_ID` to the **Calendar ID** under **Integrate calendar** (for a main calendar, the Gmail address) and `GOOGLE_SERVICE_ACCOUNT_JSON` to the key file's contents, as raw JSON or base64.
 
 ## Brand
 
