@@ -111,6 +111,8 @@ p { margin: 0 0 1em; }
   transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
 }
 .btn:hover { background: var(--sage-deep); color: #fff; transform: translateY(-2px); box-shadow: 0 10px 24px rgba(118, 131, 111, 0.32); }
+.btn--outline { background: var(--white); color: var(--plum); box-shadow: inset 0 0 0 2px var(--plum); }
+.btn--outline:hover { background: var(--plum); }
 .btn--sm { padding: 11px 22px; font-size: 0.95rem; }
 .btn--lg { padding: 18px 38px; font-size: 1.1rem; }
 
