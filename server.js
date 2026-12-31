@@ -164,6 +164,10 @@ function isRealDate(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function isRealTime(value) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
 function todayPacific() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
 }
@@ -198,16 +202,20 @@ function parseBooking(body) {
   if (booking.service === "Boarding stay") booking.service = "Boarding";
   if (booking.service === "Boarding") {
     booking.dropoff = clean(body.dropoff_date, 10);
+    booking.dropoffTime = clean(body.dropoff_time, 5);
     booking.pickup = clean(body.pickup_date, 10);
-    if (!isRealDate(booking.dropoff) || !isRealDate(booking.pickup)) {
-      return { error: "Please choose a drop-off date and a pick-up date." };
+    booking.pickupTime = clean(body.pickup_time, 5);
+    if (!isRealDate(booking.dropoff) || !isRealTime(booking.dropoffTime) || !isRealDate(booking.pickup) || !isRealTime(booking.pickupTime)) {
+      return { error: "Please choose drop-off and pick-up dates and times." };
     }
     if (booking.dropoff < todayPacific()) return { error: "Please choose a drop-off date that has not passed." };
-    if (booking.pickup <= booking.dropoff) return { error: "Please choose a pick-up date after the drop-off date." };
+    if (`${booking.pickup}T${booking.pickupTime}` <= `${booking.dropoff}T${booking.dropoffTime}`) {
+      return { error: "Please choose a pick-up date and time after drop-off." };
+    }
   } else {
     booking.date = clean(body.preferred_date, 10);
     booking.time = clean(body.preferred_time, 5);
-    if (!isRealDate(booking.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(booking.time)) {
+    if (!isRealDate(booking.date) || !isRealTime(booking.time)) {
       return { error: "Please choose a preferred date and time." };
     }
     if (booking.date < todayPacific()) return { error: "Please choose a date that has not passed." };
@@ -217,9 +225,13 @@ function parseBooking(body) {
   return { booking };
 }
 
+function formatBoardingWhen(date, time) {
+  return time ? `${formatDate(date)} at ${formatTime(time)}` : formatDate(date);
+}
+
 function bookingRows(booking) {
   const when = booking.service === "Boarding" || booking.service === "Boarding stay"
-    ? [["Drop-off", formatDate(booking.dropoff)], ["Pick-up", formatDate(booking.pickup)]]
+    ? [["Drop-off", formatBoardingWhen(booking.dropoff, booking.dropoffTime)], ["Pick-up", formatBoardingWhen(booking.pickup, booking.pickupTime)]]
     : [["Date", formatDate(booking.date)], ["Time", formatTime(booking.time)]];
   return [
     ["Service", booking.service],
@@ -448,7 +460,12 @@ function calendarEvent(id, booking) {
 
   // Google treats an all-day event's end date as exclusive.
   const times = booking.dropoff
-    ? { start: { date: booking.dropoff }, end: { date: addToDate(booking.pickup, "00:00", 24 * 60).slice(0, 10) } }
+    ? booking.dropoffTime && booking.pickupTime
+      ? {
+          start: { dateTime: `${booking.dropoff}T${booking.dropoffTime}:00`, timeZone: CALENDAR_TIME_ZONE },
+          end: { dateTime: `${booking.pickup}T${booking.pickupTime}:00`, timeZone: CALENDAR_TIME_ZONE }
+        }
+      : { start: { date: booking.dropoff }, end: { date: addToDate(booking.pickup, "00:00", 24 * 60).slice(0, 10) } }
     : {
         start: { dateTime: `${booking.date}T${booking.time}:00`, timeZone: CALENDAR_TIME_ZONE },
         end: { dateTime: addToDate(booking.date, booking.time, EVENT_MINUTES[booking.service]), timeZone: CALENDAR_TIME_ZONE }

@@ -185,17 +185,11 @@ function initBookingForm() {
   window.addEventListener("pageshow", showFields);
   showFields();
 
-  const addDays = (day, n) => {
-    const d = new Date(`${day}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + n);
-    return d.toISOString().slice(0, 10);
-  };
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
   preferred.min = today;
   dropoff.min = today;
   const limitPickup = () => {
-    const from = dropoff.value && dropoff.value > today ? dropoff.value : today;
-    pickup.min = addDays(from, 1);
+    pickup.min = dropoff.value && dropoff.value > today ? dropoff.value : today;
   };
   dropoff.addEventListener("change", limitPickup);
   limitPickup();
