@@ -351,12 +351,15 @@ app.post("/api/booking", async (req, res) => {
     const { booking, error } = parseBooking(body);
     if (error) return sendError(req, res, 400, error);
 
+    const notesLabel = booking.service === "Lesson"
+      ? "What do you want to work on"
+      : "Anything else I should know";
     const rows = [
       ...bookingRows(booking),
       ["Name", booking.name],
       ["Email", booking.email],
       ["Phone", booking.phone || "-"],
-      ["What do you want to work on", booking.message || "-"]
+      [notesLabel, booking.message || "-"]
     ];
 
     let text = "Approve and Decline links are turned off. Reply to this email to answer the client.";
