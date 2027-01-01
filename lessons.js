@@ -284,6 +284,29 @@ module.exports = function createLessons(deps) {
     });
   }
 
+  function cancelMailParts(booking, plan) {
+    const when = `${formatDate(plan.date)} at ${formatTime(plan.time)}`;
+    return {
+      subject: "Your lesson has been canceled - Wildflower Canines",
+      lines: [
+        `Hi ${booking.name}, your lesson on ${when} has been canceled.`,
+        "Reply to this email if you'd like to reschedule for another time.",
+        "Wildflower Canines"
+      ]
+    };
+  }
+
+  function sendCancelMail(booking, plan) {
+    const { subject, lines } = cancelMailParts(booking, plan);
+    return sendBookingMail({
+      to: { name: "", address: booking.email },
+      replyTo: notifyEmail(),
+      subject,
+      text: lines.join("\n\n"),
+      html: emailHtml(lines.map((line) => emailText(escHtml(line))).join(""))
+    });
+  }
+
   // Covers the case where the email went out but Google would not record that it did.
   const sentHere = new Map();
 
@@ -693,15 +716,28 @@ if (saved) document.getElementById("location").addEventListener("input", functio
     }
     if (step === "change") return showForm(res, ctx, eventPlan(event, booking), { etag: event.etag });
     if (step === "askCancel") {
+      const current = eventPlan(event, booking);
+      const preview = cancelMailParts(booking, current);
       return page(res, "Cancel this lesson?", `
-        ${details(planRows(booking, eventPlan(event, booking)))}
-        <p>This removes the lesson from your calendar. It does not email ${escHtml(booking.name)}.</p>
-        ${form(ctx.token, `${field("etag", event.etag)}<div class="lesson-actions">${button("cancel", "Yes, cancel lesson")}${button("open", "Keep lesson", true)}</div>`)}`);
+        ${details(planRows(booking, current))}
+        <p>This removes the lesson from your calendar. Choose whether to email ${escHtml(booking.name)}:</p>
+        <div class="lesson-note"><strong>Email wording if you send it:</strong><p class="lesson-small">Subject: ${escHtml(preview.subject)}</p>${preview.lines.map((line) => `<p>${escHtml(line)}</p>`).join("")}</div>
+        ${form(ctx.token, `${field("etag", event.etag)}<div class="lesson-actions">${button("cancelAndEmail", "Cancel and email client")}${button("cancel", "Cancel without emailing", true)}${button("open", "Keep lesson", true)}</div>`)}`);
     }
-    if (step === "cancel") {
+    if (step === "cancel" || step === "cancelAndEmail") {
+      const current = eventPlan(event, booking);
       await google("DELETE", `/${event.id}`).catch((err) => {
         if (![404, 410].includes(err.status)) throw err;
       });
+      if (step === "cancelAndEmail") {
+        try {
+          await sendCancelMail(booking, current);
+          return sendNote(res, 200, "Lesson canceled.", `The lesson is off your calendar and we emailed ${booking.name} at ${booking.email}.`);
+        } catch (err) {
+          console.error("lesson cancel email failed:", err);
+          return sendNote(res, 200, "Lesson canceled.", `The lesson is off your calendar, but the email to ${booking.name} did not send. Please let them know at ${booking.email}.`);
+        }
+      }
       return showCancelled(res, booking);
     }
     if (step === "markSent") {
