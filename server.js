@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const path = require("path");
 const express = require("express");
 const nodemailer = require("nodemailer");
+const createLessons = require("./lessons");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -147,7 +148,7 @@ const BOOKING_EMAIL_RE = /^[^\s@,;:<>()"\\]+@[^\s@,;:<>()"\\]+\.[^\s@,;:<>()"\\]
 const BOOKING_LINK_DAYS = 14;
 const BOOKING_LINK_NOTES_MAX = 1000;
 const CALENDAR_TIME_ZONE = "America/Los_Angeles";
-const EVENT_MINUTES = { "Evaluation call": 30, Lesson: 60 };
+const EVENT_MINUTES = { "Evaluation call": 30 };
 const BOOKING_ACTIONS = { approve: "approved", decline: "declined" };
 
 // Remembers answered requests so a second click does not email the client again.
@@ -366,14 +367,15 @@ function decryptPrivate(value) {
 }
 
 function createBookingToken(action, id, booking) {
-  const { message, phone, ...details } = booking;
-  // The calendar event needs the phone and notes. They are encrypted because link URLs
-  // end up in server logs, and the notes are capped to keep the URL a safe length.
+  const { message, phone, plan, ...details } = booking;
+  // The calendar event needs the phone and notes, and a lesson plan holds the address.
+  // They are encrypted because link URLs end up in server logs, and the notes are capped
+  // to keep the URL a safe length.
   if (action === "approve") {
     const notes = message.length > BOOKING_LINK_NOTES_MAX
       ? `${message.slice(0, BOOKING_LINK_NOTES_MAX)}... (full notes are in the booking email)`
       : message;
-    details.private = encryptPrivate({ phone, message: notes });
+    details.private = encryptPrivate({ phone, message: notes, plan });
   }
   const exp = Date.now() + BOOKING_LINK_DAYS * 24 * 60 * 60 * 1000;
   const payload = Buffer.from(JSON.stringify({ action, id, exp, booking: details })).toString("base64url");
@@ -394,7 +396,7 @@ function readBookingToken(token, action) {
   const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
   if (data.action !== action) return invalid;
   if (Date.now() > data.exp) {
-    return { status: 410, error: "This link has expired. Please email the client directly." };
+    return { status: 410, error: "This link has expired. Please email the client directly.", expired: data };
   }
   return { data };
 }
@@ -515,7 +517,7 @@ function siteUrl() {
   return (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
 }
 
-function sendPage(res, status, title, content) {
+function sendPage(res, status, title, content, mainClass = "section notfound") {
   res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" });
   return res.status(status).send(`<!DOCTYPE html>
 <html lang="en" style="color-scheme:light only;">
@@ -531,7 +533,7 @@ function sendPage(res, status, title, content) {
   <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
-  <main class="section notfound">
+  <main class="${mainClass}">
     <div class="container narrow">
       <div class="form-card">
         <img src="/assets/brand/logo-wreath-sm.png" alt="Wildflower Canines logo">
@@ -578,7 +580,9 @@ app.post("/api/booking", async (req, res) => {
       const link = (action) => `${siteUrl()}/api/booking/${action}?token=${createBookingToken(action, id, booking)}`;
       const approve = link("approve");
       const decline = link("decline");
-      const note = `Either link emails the client right away. Links work for ${BOOKING_LINK_DAYS} days.`;
+      const note = booking.service === "Lesson"
+        ? `Approve lets you add a location and review before the client is emailed. Decline emails the client right away. Links work for ${BOOKING_LINK_DAYS} days. Once approved, use the Approve link to change or cancel the lesson.`
+        : `Either link emails the client right away. Links work for ${BOOKING_LINK_DAYS} days.`;
       text = `Approve: ${approve}\n\nDecline: ${decline}\n\n${note}`;
       html = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;"><tr>${emailButton("Approve", approve, true)}<td width="12" style="width:12px;font-size:0;">&nbsp;</td>${emailButton("Decline", decline, false)}</tr></table>${emailText(note)}`;
     }
@@ -608,10 +612,18 @@ app.post("/api/booking", async (req, res) => {
   }
 });
 
+const lessons = createLessons({
+  clean, cleanLine, escHtml, isRealDate, isRealTime, todayPacific, formatDate, formatTime,
+  addToDate, notesLabel, rowsText, readBookingToken, createBookingToken, decryptPrivate,
+  googleAccessToken, sendPage, sendNote, sendBookingMail, emailText, emailButton, emailHtml,
+  notifyEmail, siteUrl, answeredBookings
+});
+
 // Email scanners open links on their own, so opening the link only loads a page that
 // submits itself. Scanners that just fetch the URL cannot approve or decline anything.
-app.get("/api/booking/:action(approve|decline)", (req, res) => {
+app.get("/api/booking/:action(approve|decline)", async (req, res) => {
   const { action } = req.params;
+  if (action === "approve" && await lessons.handle(res, req.query.token)) return;
   const { data, status, error } = readBookingToken(req.query.token, action);
   if (error) return sendNote(res, status, "This link did not work.", error);
 
@@ -626,13 +638,21 @@ app.get("/api/booking/:action(approve|decline)", (req, res) => {
 
 app.post("/api/booking/:action(approve|decline)", async (req, res) => {
   const { action } = req.params;
+  if (action === "approve" && await lessons.handle(res, (req.body || {}).token, req.body || {})) return;
   const { data, status, error } = readBookingToken((req.body || {}).token, action);
   if (error) return sendNote(res, status, "This link did not work.", error);
 
-  const { id, booking } = data;
+  return lessons.inTurn(data.id, () => answerBooking(res, action, data));
+});
+
+async function answerBooking(res, action, { id, booking }) {
   const previous = answeredBookings.get(id);
   if (previous) {
     return sendNote(res, 200, `Already ${previous}.`, `This request was already ${previous}, so no new email was sent. To change your answer, email ${booking.name} at ${booking.email}.`);
+  }
+
+  if (booking.service === "Lesson" && await lessons.isOnCalendar(id)) {
+    return sendNote(res, 200, "Already approved.", "This lesson is on your calendar, so no email was sent. To cancel it, open the Approve link instead.");
   }
 
   answeredBookings.set(id, BOOKING_ACTIONS[action]);
@@ -656,7 +676,7 @@ app.post("/api/booking/:action(approve|decline)", async (req, res) => {
   const emailed = `We emailed ${booking.name} at ${booking.email} about ${booking.dogName}.`;
   const note = action === "approve" ? `${emailed} ${await addToCalendar(id, booking)}` : emailed;
   return sendNote(res, 200, `Request ${BOOKING_ACTIONS[action]}.`, note);
-});
+}
 
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 
