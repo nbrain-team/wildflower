@@ -467,6 +467,29 @@ p { margin: 0 0 1em; }
 .notfound { min-height: 60vh; display: grid; place-items: center; text-align: center; }
 .notfound img { width: 180px; margin: 0 auto 24px; }
 
+/* Lesson approval pages */
+.lesson-page { padding-block: 32px 64px; }
+.lesson-page .form-card > img { width: 84px; margin: 0 auto 14px; }
+.lesson-page h1 { font-size: clamp(1.6rem, 5vw, 2.1rem); text-align: center; margin-bottom: 20px; }
+.lesson-form { display: grid; gap: 18px; }
+.lesson-form .field textarea { min-height: 96px; }
+.lesson-when { margin: 0; text-align: center; font-weight: 500; }
+.lesson-check { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.lesson-check input { width: 22px; height: 22px; flex: none; accent-color: var(--sage-deep); }
+.lesson-actions { display: grid; gap: 12px; margin-top: 8px; }
+.lesson-actions .btn { width: 100%; justify-content: center; text-align: center; }
+.lesson-note { background: var(--cream); border: 1.5px solid var(--ash); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 18px; line-height: 1.5; }
+.lesson-note--warn { background: #FFF6DA; border-color: var(--brown); }
+.lesson-note ul { margin: 6px 0 0; padding-left: 20px; }
+.lesson-details { margin: 0 0 20px; border-top: 1px solid var(--sand); }
+.lesson-details div { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--sand); }
+.lesson-details dt { font-family: var(--font-head); font-weight: 700; color: var(--brown); }
+.lesson-details dd { margin: 0; overflow-wrap: anywhere; }
+.lesson-small { font-size: 0.88rem; color: var(--plum-soft); margin: 14px 0; }
+.lesson-more { margin-top: 20px; }
+.lesson-more summary { cursor: pointer; padding: 10px 0; }
+.lesson-remove { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; overflow-wrap: anywhere; }
+
 /* Responsive */
 @media (max-width: 1020px) {
   .cards, .quotes, .steps, .values { grid-template-columns: 1fr 1fr; }
