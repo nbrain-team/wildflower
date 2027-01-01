@@ -503,6 +503,11 @@ if (saved) document.getElementById("location").addEventListener("input", functio
   const showCancelled = (res, booking) => sendNote(res, 200, "Lesson canceled.",
     `The lesson is off your calendar. ${booking.name} was not emailed about this, so please let them know at ${booking.email}.`);
 
+  // Google need not keep a deleted event's details, so a later visit can't tell whether
+  // the client was emailed.
+  const showAlreadyCancelled = (res) => sendNote(res, 200, "Lesson canceled.",
+    "This lesson was already canceled and is off your calendar. No email was sent just now. If you're not sure the client was told, check your Sent folder.");
+
   // ---------- Steps ----------
 
   // One step at a time per booking, so a double tap waits and then sees the first result.
@@ -548,7 +553,7 @@ if (saved) document.getElementById("location").addEventListener("input", functio
     let saveError;
     try {
       event = await getEvent(eventId(id));
-      if (isCancelled(event)) return showCancelled(res, booking);
+      if (isCancelled(event)) return showAlreadyCancelled(res);
       if (event && emailStatus(id, event, eventPlan(event, booking)) !== "never") {
         return showManage(res, ctx, event, { message: "This lesson was already approved, so nothing was sent again." });
       }
@@ -604,7 +609,7 @@ if (saved) document.getElementById("location").addEventListener("input", functio
     const { id, booking } = ctx;
     try {
       let event = await getEvent(eventId(id));
-      if (isCancelled(event)) return showCancelled(res, booking);
+      if (isCancelled(event)) return showAlreadyCancelled(res);
       if (!event) {
         event = await google("POST", "", { body: newEvent(id, booking, plan, true) });
       } else if (emailStatus(id, event, eventPlan(event, booking)) === "never") {
@@ -678,7 +683,7 @@ if (saved) document.getElementById("location").addEventListener("input", functio
       if (expired) return showProblem(res, "Calendar not available", err, ctx);
       console.error("lesson lookup failed:", err);
     }
-    if (isCancelled(event)) return showCancelled(res, booking);
+    if (isCancelled(event)) return showAlreadyCancelled(res);
     const plan = booking.plan || emailedOnly.get(id);
     if (event && !(plan && emailStatus(id, event, eventPlan(event, booking)) === "never")) return showManage(res, ctx, event);
     if (expired) return sendNote(res, 410, "This link did not work.", "This link has expired. Please email the client directly.");
